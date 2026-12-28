@@ -2,12 +2,15 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 
 // The semver the tool cache itself resolves, not whatever else is installed:
 // what matters is how THAT copy treats the key, since it is the one that decides
 // where a cached build lands.
 const semver = require(
-  require.resolve('semver', { paths: [require.resolve('@actions/tool-cache')] })
+  require.resolve('semver', {
+    paths: [path.join(__dirname, '../../node_modules/@actions/tool-cache')],
+  })
 );
 
 const versions = require('../../src/core/versions');
