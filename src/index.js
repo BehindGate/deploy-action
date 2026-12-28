@@ -13,9 +13,20 @@
 const path = require('node:path');
 const fs = require('node:fs');
 
-const core = require('@actions/core');
-const exec = require('@actions/exec');
-const tc = require('@actions/tool-cache');
+let core;
+let exec;
+let tc;
+
+// The toolkit ships as ES modules only, which this CommonJS file can reach
+// through import() alone. The eager mode keeps them inside the single bundle
+// file that action.yml points at.
+async function loadToolkit() {
+  [core, exec, tc] = await Promise.all([
+    import(/* webpackMode: "eager" */ '@actions/core'),
+    import(/* webpackMode: "eager" */ '@actions/exec'),
+    import(/* webpackMode: "eager" */ '@actions/tool-cache'),
+  ]);
+}
 
 const { resolvePlatform } = require('./core/platform');
 const versions = require('./core/versions');
@@ -305,6 +316,8 @@ async function writeSummary({
 }
 
 async function run() {
+  await loadToolkit();
+
   const rawToken = core.getInput('token');
 
   // Mask before anything else can echo it, and mask the trimmed form too, since
@@ -458,7 +471,13 @@ async function run() {
 }
 
 run().catch((error) => {
-  core.setFailed(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
+  if (core) {
+    core.setFailed(message);
+  } else {
+    console.error(message);
+    process.exitCode = 1;
+  }
 });
 
 module.exports = { run, acquireCli, requireOidcAvailable, validatePath };
